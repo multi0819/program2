@@ -40,8 +40,9 @@ class MainActivity:Activity(){
   }},LinearLayout.LayoutParams(0,-2,1f));root.addView(row)
   root.addView(Button(this).apply{text="현재가 확인";setOnClickListener{checkAll()}})
   val sc=ScrollView(this);items=LinearLayout(this).apply{orientation=1};sc.addView(items);root.addView(sc,LinearLayout.LayoutParams(-1,0,1f))
-  setContentView(root);render();handler.postDelayed(poll,60000)
+  setContentView(root);render();startMonitorService()
  }
+ private fun startMonitorService(){try{val i=Intent(this,PriceMonitorService::class.java);if(Build.VERSION.SDK_INT>=26)startForegroundService(i)else startService(i)}catch(e:Exception){toast("백그라und 감시 시작 실패")}}
  private fun search(q:String){if(q.isBlank())return;status.text="검색 중…"
   worker.execute{try{
    val u="https://ac.finance.naver.com/ac?q="+URLEncoder.encode(q,"UTF-8")+"&q_enc=utf-8&st=1&r_format=json&r_enc=utf-8&r_unicode=0&t_koreng=1"
