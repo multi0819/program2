@@ -36,16 +36,17 @@ public class FilterService extends NotificationListenerService {
    }
   }catch(RuntimeException ignored){}
   String match=(title+"\n"+body).toLowerCase(Locale.ROOT);
+  p.edit().putLong("lastReceived",System.currentTimeMillis()).apply();
   if(enabled)for(String raw:p.getString("keywords","").split("\\r?\\n")){
    String word=raw.trim().toLowerCase(Locale.ROOT);
    if(!word.isEmpty() && match.contains(word)){
     cancelNotification(n.getKey());
-    p.edit().putInt("count",p.getInt("count",0)+1).apply();return;
+    p.edit().putInt("count",p.getInt("count",0)+1).putLong("lastBlocked",System.currentTimeMillis()).apply();return;
    }
   }
   if(!relay)return;
   NotificationManager nm=getSystemService(NotificationManager.class);channel(nm);
-  if(!nm.areNotificationsEnabled() || nm.getNotificationChannel(CHANNEL).getImportance()==NotificationManager.IMPORTANCE_NONE)return;
+  if(!nm.areNotificationsEnabled() || nm.getNotificationChannel(CHANNEL).getImportance()==NotificationManager.IMPORTANCE_NONE){p.edit().putLong("lastFailure",System.currentTimeMillis()).apply();return;}
   String fingerprint=title+"\n"+body+"\n"+original.when;
   if(fingerprint.equals(seen.get(n.getKey()))){cancelNotification(n.getKey());return;}
   try {
@@ -61,11 +62,12 @@ public class FilterService extends NotificationListenerService {
    else b.setStyle(new Notification.BigTextStyle().bigText(body));
    if(original.actions!=null)for(Notification.Action a:original.actions)if(a!=null && a.actionIntent!=null)b.addAction(a);
    nm.notify(n.getKey(),101,b.build());
+   p.edit().putLong("lastForwarded",System.currentTimeMillis()).apply();
    seen.put(n.getKey(),fingerprint);
    if(seen.size()>128)seen.remove(seen.keySet().iterator().next());
    cancelNotification(n.getKey());
   }catch(RuntimeException ex){
-   // Preserve original if forwarding fails.
+   p.edit().putLong("lastFailure",System.currentTimeMillis()).apply();
   }
  }
 }
