@@ -19,5 +19,5 @@ jobs:
       - run: gradle -p SmartStart :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: SmartStart-0.2.0
+          name: SmartStart-0.3.0
           path: SmartStart/app/build/outputs/apk/debug/app-debug.apk
