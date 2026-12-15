@@ -1,0 +1,1 @@
+package com.multi0819.smartstart;import android.content.*;import org.json.*;public class BootReceiver extends BroadcastReceiver{public void onReceive(Context c,Intent in){JSONArray a=MainActivity.load(c);for(int i=0;i<a.length();i++){JSONObject j=a.optJSONObject(i);if(j!=null)MainActivity.schedule(c,j);}}}
