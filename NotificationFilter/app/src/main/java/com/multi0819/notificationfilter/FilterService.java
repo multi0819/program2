@@ -26,10 +26,13 @@ public class FilterService extends NotificationListenerService {
   CharSequence big=value(e,Notification.EXTRA_BIG_TEXT);
   if(big.length()>0)body=big;
   try {
-   Notification.MessagingStyle ms=Notification.MessagingStyle.extractMessagingStyleFromNotification(original);
-   if(ms!=null && !ms.getMessages().isEmpty()){
-    Notification.MessagingStyle.Message last=ms.getMessages().get(ms.getMessages().size()-1);
-    if(last.getText()!=null && last.getText().length()>0)body=last.getText();
+   android.os.Parcelable[] messages=e.getParcelableArray(Notification.EXTRA_MESSAGES);
+   if(messages!=null && messages.length>0){
+    android.os.Parcelable last=messages[messages.length-1];
+    if(last instanceof Bundle){
+     CharSequence message=((Bundle)last).getCharSequence("text");
+     if(message!=null && message.length()>0)body=message;
+    }
    }
   }catch(RuntimeException ignored){}
   String match=(title+"\n"+body).toLowerCase(Locale.ROOT);
