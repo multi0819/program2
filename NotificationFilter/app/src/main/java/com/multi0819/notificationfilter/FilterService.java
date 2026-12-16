@@ -42,7 +42,19 @@ public class FilterService extends NotificationListenerService {
   for(String k:new String[]{Notification.EXTRA_TITLE,Notification.EXTRA_TEXT,Notification.EXTRA_BIG_TEXT,Notification.EXTRA_SUB_TEXT,Notification.EXTRA_SUMMARY_TEXT,Notification.EXTRA_TITLE_BIG}) candidates.append(value(e,k)).append('\n');
   candidates.append(body).append('\n');
   CharSequence[] lines=e.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
-  if(lines!=null && lines.length>0 && lines[lines.length-1]!=null)candidates.append(lines[lines.length-1]);
+  if(lines!=null)for(CharSequence line:lines)if(line!=null)candidates.append(line).append('\n');
+  try {
+   android.os.Parcelable[] all=e.getParcelableArray(Notification.EXTRA_MESSAGES);
+   if(all!=null)for(android.os.Parcelable item:all)if(item instanceof Bundle){
+    CharSequence t=((Bundle)item).getCharSequence("text");
+    if(t!=null)candidates.append(t).append('\n');
+   }
+  }catch(RuntimeException ignored){}
+  for(String k:new String[]{Notification.EXTRA_CONVERSATION_TITLE,Notification.EXTRA_INFO_TEXT})candidates.append(value(e,k)).append('\n');
+  if(p.getBoolean("debugPreview",false)){
+   String preview=candidates.toString().trim();
+   p.edit().putString("lastPreview",preview.substring(0,Math.min(1500,preview.length()))).apply();
+  }
   String match=normalized(candidates);
   p.edit().putLong("lastReceived",System.currentTimeMillis()).apply();
   if(enabled)for(String raw:p.getString("keywords","").split("\\r?\\n")){
@@ -50,7 +62,7 @@ public class FilterService extends NotificationListenerService {
    if(!word.isEmpty() && match.contains(word)){
     getSystemService(NotificationManager.class).cancel(n.getKey(),101);
     cancelNotification(n.getKey());
-    p.edit().putString("lastMatchedWord",raw.trim()).putInt("count",p.getInt("count",0)+1).putLong("lastBlocked",System.currentTimeMillis()).apply();return;
+    p.edit().putString("lastDecision","차단").putString("lastMatchedWord",raw.trim()).putInt("count",p.getInt("count",0)+1).putLong("lastBlocked",System.currentTimeMillis()).apply();return;
    }
   }
   if(!relay)return;
@@ -71,7 +83,7 @@ public class FilterService extends NotificationListenerService {
    else b.setStyle(new Notification.BigTextStyle().bigText(body));
    if(original.actions!=null)for(Notification.Action a:original.actions)if(a!=null && a.actionIntent!=null)b.addAction(a);
    nm.notify(n.getKey(),101,b.build());
-   p.edit().putLong("lastForwarded",System.currentTimeMillis()).apply();
+   p.edit().putLong("lastForwarded",System.currentTimeMillis()).putString("lastDecision","일반 전달").apply();
    seen.put(n.getKey(),fingerprint);
    if(seen.size()>128)seen.remove(seen.keySet().iterator().next());
    cancelNotification(n.getKey());
