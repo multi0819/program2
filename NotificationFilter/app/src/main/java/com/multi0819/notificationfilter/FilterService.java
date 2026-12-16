@@ -56,6 +56,24 @@ public class FilterService extends NotificationListenerService {
    p.edit().putString("lastPreview",preview.substring(0,Math.min(1500,preview.length()))).apply();
   }
   String match=normalized(candidates);
+  String room=value(e,Notification.EXTRA_CONVERSATION_TITLE).toString().trim();
+  if(room.isEmpty())room=title.toString().trim();
+  String roomNorm=normalized(room);
+  if(!room.isEmpty()){
+   java.util.LinkedHashSet<String> recent=new java.util.LinkedHashSet<>();
+   recent.add(room);
+   for(String old:p.getString("recentRooms","").split("\\r?\\n"))if(!old.isEmpty() && recent.size()<30)recent.add(old);
+   p.edit().putString("recentRooms",android.text.TextUtils.join("\n",recent)).putString("lastRoom",room).apply();
+  }
+  if(enabled)for(String raw:p.getString("excludedRooms","").split("\\r?\\n")){
+   String rule=normalized(raw);
+   if(!rule.isEmpty() && (rule.equals(roomNorm) || rule.equals(normalized(title)))){
+    getSystemService(NotificationManager.class).cancel(n.getKey(),101);
+    cancelNotification(n.getKey());
+    p.edit().putLong("lastReceived",System.currentTimeMillis()).putLong("lastBlocked",System.currentTimeMillis()).putInt("count",p.getInt("count",0)+1).putString("lastDecision","제외 톡방: "+room).putString("lastMatchedWord","톡방 제외").apply();
+    return;
+   }
+  }
   p.edit().putLong("lastReceived",System.currentTimeMillis()).apply();
   if(enabled)for(String raw:p.getString("keywords","").split("\\r?\\n")){
    String word=normalized(raw);
