@@ -1,6 +1,11 @@
 name: Notification Filter APK
 on:
   workflow_dispatch:
+    inputs:
+      require_stable_signing:
+        description: 'Require the saved signing key for update-compatible APK'
+        type: boolean
+        default: true
   push:
     paths:
       - 'NotificationFilter/**'
@@ -23,8 +28,29 @@ jobs:
         run: |
           test -f "$ANDROID_HOME/platforms/android-35/android.jar"
           ls "$ANDROID_HOME/build-tools"
+      - name: Restore saved APK signing key
+        env:
+          SIGNING_KEY: ${{ secrets.NOTIFICATION_FILTER_DEBUG_KEYSTORE_BASE64 }}
+          REQUIRE_SIGNING: ${{ inputs.require_stable_signing }}
+        shell: bash
+        run: |
+          if [[ -n "$SIGNING_KEY" ]]; then
+            mkdir -p "$HOME/.android"
+            printf '%s' "$SIGNING_KEY" | base64 --decode > "$HOME/.android/debug.keystore"
+            chmod 600 "$HOME/.android/debug.keystore"
+            keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
+          elif [[ "$REQUIRE_SIGNING" == "true" ]]; then
+            echo "::error::Saved signing key required. Configure NOTIFICATION_FILTER_DEBUG_KEYSTORE_BASE64."
+            exit 1
+          else
+            echo "::warning::No saved signing key. This APK may not update previous installations."
+          fi
       - run: gradle --no-daemon assembleDebug
         working-directory: NotificationFilter
+      - name: Record APK signing certificate
+        working-directory: NotificationFilter
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         with:
           name: NotificationFilter-v1.1.3
