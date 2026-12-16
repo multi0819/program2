@@ -53,6 +53,6 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: NotificationFilter-v1.1.3
+          name: NotificationFilter-v1.1.4
           path: NotificationFilter/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
