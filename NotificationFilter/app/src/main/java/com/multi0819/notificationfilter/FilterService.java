@@ -14,6 +14,9 @@ public class FilterService extends NotificationListenerService {
   NotificationChannel c=new NotificationChannel(CHANNEL,"허용된 카카오톡 알림",NotificationManager.IMPORTANCE_HIGH);
   c.enableVibration(true); nm.createNotificationChannel(c);
  }
+ static String normalized(CharSequence s){
+  return java.text.Normalizer.normalize(s==null?"":s.toString(),java.text.Normalizer.Form.NFKC).toLowerCase(Locale.ROOT).replaceAll("[\\s\\p{Z}\\p{Cf}]+","");
+ }
  static CharSequence value(Bundle e,String k){CharSequence v=e.getCharSequence(k);return v==null?"":v;}
  @Override public void onNotificationPosted(StatusBarNotification n){
   if(n==null || !"com.kakao.talk".equals(n.getPackageName()) || n.isOngoing())return;
@@ -35,13 +38,19 @@ public class FilterService extends NotificationListenerService {
     }
    }
   }catch(RuntimeException ignored){}
-  String match=(title+"\n"+body).toLowerCase(Locale.ROOT);
+  StringBuilder candidates=new StringBuilder();
+  for(String k:new String[]{Notification.EXTRA_TITLE,Notification.EXTRA_TEXT,Notification.EXTRA_BIG_TEXT,Notification.EXTRA_SUB_TEXT,Notification.EXTRA_SUMMARY_TEXT,Notification.EXTRA_TITLE_BIG}) candidates.append(value(e,k)).append('\n');
+  candidates.append(body).append('\n');
+  CharSequence[] lines=e.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
+  if(lines!=null && lines.length>0 && lines[lines.length-1]!=null)candidates.append(lines[lines.length-1]);
+  String match=normalized(candidates);
   p.edit().putLong("lastReceived",System.currentTimeMillis()).apply();
   if(enabled)for(String raw:p.getString("keywords","").split("\\r?\\n")){
-   String word=raw.trim().toLowerCase(Locale.ROOT);
+   String word=normalized(raw);
    if(!word.isEmpty() && match.contains(word)){
+    getSystemService(NotificationManager.class).cancel(n.getKey(),101);
     cancelNotification(n.getKey());
-    p.edit().putInt("count",p.getInt("count",0)+1).putLong("lastBlocked",System.currentTimeMillis()).apply();return;
+    p.edit().putString("lastMatchedWord",raw.trim()).putInt("count",p.getInt("count",0)+1).putLong("lastBlocked",System.currentTimeMillis()).apply();return;
    }
   }
   if(!relay)return;
