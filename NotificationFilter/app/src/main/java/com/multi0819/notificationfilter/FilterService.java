@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 public class FilterService extends NotificationListenerService {
  public static final String CHANNEL="filtered_messages";
  private final LinkedHashMap<String,String> seen=new LinkedHashMap<>();
+ private final LinkedHashMap<String,Long> blockedReports=new LinkedHashMap<>();
  public static void channel(NotificationManager nm){
   NotificationChannel c=new NotificationChannel(CHANNEL,"허용된 카카오톡 알림",NotificationManager.IMPORTANCE_HIGH);
   c.enableVibration(true); nm.createNotificationChannel(c);
@@ -57,17 +58,22 @@ public class FilterService extends NotificationListenerService {
   }
   String match=normalized(candidates);
   String room=value(e,Notification.EXTRA_CONVERSATION_TITLE).toString().trim();
-  if(room.isEmpty())room=title.toString().trim();
+  // A sender title is not a conversation name. Never use it as a room name.
   String roomNorm=normalized(room);
+  String sender=normalized(title);
+  String scope=roomNorm.isEmpty() ? (original.getShortcutId()!=null?"shortcut:"+original.getShortcutId():"notification:"+n.getKey()) : "room:"+roomNorm;
+  String reportKey=scope+"|"+sender;
+  long now=android.os.SystemClock.elapsedRealtime();
+  p.edit().putString("lastRoom",room.isEmpty()?"톡방 이름 미제공":room).apply();
   if(!room.isEmpty()){
    java.util.LinkedHashSet<String> recent=new java.util.LinkedHashSet<>();
    recent.add(room);
-   for(String old:p.getString("recentRooms","").split("\\r?\\n"))if(!old.isEmpty() && recent.size()<30)recent.add(old);
-   p.edit().putString("recentRooms",android.text.TextUtils.join("\n",recent)).putString("lastRoom",room).apply();
+   for(String old:p.getString("verifiedRooms","").split("\\r?\\n"))if(!old.isEmpty() && recent.size()<30)recent.add(old);
+   p.edit().putString("verifiedRooms",android.text.TextUtils.join("\n",recent)).putString("lastRoom",room).apply();
   }
   if(enabled)for(String raw:p.getString("excludedRooms","").split("\\r?\\n")){
    String rule=normalized(raw);
-   if(!rule.isEmpty() && (rule.equals(roomNorm) || rule.equals(normalized(title)))){
+   if(!rule.isEmpty() && !roomNorm.isEmpty() && rule.equals(roomNorm)){
     getSystemService(NotificationManager.class).cancel(n.getKey(),101);
     cancelNotification(n.getKey());
     p.edit().putLong("lastReceived",System.currentTimeMillis()).putLong("lastBlocked",System.currentTimeMillis()).putInt("count",p.getInt("count",0)+1).putString("lastDecision","제외 톡방: "+room).putString("lastMatchedWord","톡방 제외").apply();
@@ -78,10 +84,20 @@ public class FilterService extends NotificationListenerService {
   if(enabled)for(String raw:p.getString("keywords","").split("\\r?\\n")){
    String word=normalized(raw);
    if(!word.isEmpty() && match.contains(word)){
+    if(!sender.isEmpty()){blockedReports.put(reportKey,now);if(blockedReports.size()>128)blockedReports.remove(blockedReports.keySet().iterator().next());}
     getSystemService(NotificationManager.class).cancel(n.getKey(),101);
     cancelNotification(n.getKey());
     p.edit().putString("lastDecision","차단").putString("lastMatchedWord",raw.trim()).putInt("count",p.getInt("count",0)+1).putLong("lastBlocked",System.currentTimeMillis()).apply();return;
    }
+  }
+  String compact=normalized(body);
+  boolean photo=compact.matches(".*사진([0-9]+장)?(을|를)?보냈습니다[.!]?.*") || compact.equals("사진") || e.get(Notification.EXTRA_PICTURE)!=null;
+  Long prior=blockedReports.get(reportKey);
+  if(enabled && photo && !sender.isEmpty() && prior!=null && now-prior<=30000L){
+   getSystemService(NotificationManager.class).cancel(n.getKey(),101);
+   cancelNotification(n.getKey());
+   p.edit().putString("lastDecision","관련 사진 차단 (30초 이내)").putLong("lastBlocked",System.currentTimeMillis()).putInt("count",p.getInt("count",0)+1).apply();
+   return;
   }
   if(!relay)return;
   NotificationManager nm=getSystemService(NotificationManager.class);channel(nm);
