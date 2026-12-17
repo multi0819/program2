@@ -13,7 +13,7 @@ public class MainActivity extends Activity {
  Button button(LinearLayout l,String s,Runnable action){Button b=new Button(this);b.setText(s);l.addView(b);b.setOnClickListener(v->action.run());return b;}
  @Override public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("rules",MODE_PRIVATE);
  ScrollView sc=new ScrollView(this);sc.setFillViewport(true);LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(24),dp(42),dp(24),dp(24));sc.addView(l);setContentView(sc);
- label(l,"알림 필터",28);label(l,"v1.1.4 · 특정 단어 알림 무음 처리",15);
+ label(l,"알림 필터",28);label(l,"v1.1.5 · 특정 단어 알림 무음 처리",15);
  status=label(l,"",16);
  FilterService.channel(getSystemService(NotificationManager.class));
  button(l,"알림 접근 권한 설정",()->startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
@@ -29,8 +29,8 @@ public class MainActivity extends Activity {
  EditText rooms=new EditText(this);rooms.setGravity(Gravity.TOP);rooms.setMinLines(3);rooms.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);rooms.setHint("제외할 톡방 이름");rooms.setText(prefs.getString("excludedRooms",""));l.addView(rooms);
  rooms.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){} public void onTextChanged(CharSequence s,int a,int b,int c){prefs.edit().putString("excludedRooms",s.toString()).apply();} public void afterTextChanged(android.text.Editable e){}});
  button(l,"최근 수신 톡방에서 선택",()->{
-  String history=prefs.getString("recentRooms","");
-  if(history.isEmpty()){Toast.makeText(this,"최근 수신 톡방이 없습니다",Toast.LENGTH_SHORT).show();return;}
+  String history=prefs.getString("verifiedRooms","");
+  if(history.isEmpty()){Toast.makeText(this,"카카오톡이 실제 톡방 이름을 제공한 알림이 없습니다",Toast.LENGTH_SHORT).show();return;}
   String[] names=history.split("\\r?\\n");
   new android.app.AlertDialog.Builder(this).setTitle("알림을 제외할 톡방 선택").setItems(names,(d,i)->{
    java.util.LinkedHashSet<String> selected=new java.util.LinkedHashSet<>();
@@ -38,7 +38,7 @@ public class MainActivity extends Activity {
    selected.add(names[i]);rooms.setText(android.text.TextUtils.join("\n",selected));
   }).setNegativeButton("취소",null).show();
  });
- label(l,"등록한 톡방은 모든 메시지 알림을 제외합니다. 이름은 카카오톡이 알림에 제공한 제목과 일치해야 합니다. 최근 수신 톡방에서 선택하면 편리합니다.",14);
+ label(l,"등록한 톡방은 모든 메시지 알림을 제외합니다. 이름은 카카오톡이 알림에 제공한 제목과 일치해야 합니다. 작성자 이름은 톡방 목록에 넣지 않습니다. 카카오톡이 실제 톡방 이름을 제공하지 않으면 해당 방은 선택할 수 없습니다. 차단 문구 뒤 30초 이내 같은 알림 식별자와 작성자의 사진은 관련 사진으로 추정하여 차단합니다.",14);
  label(l,"차단 단어 (한 줄에 하나씩)",18);
  words=new EditText(this);words.setGravity(Gravity.TOP);words.setMinLines(5);words.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);words.setHint("광고\n이벤트\n수신거부");words.setText(prefs.getString("keywords",""));l.addView(words);
  words.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){} public void onTextChanged(CharSequence s,int a,int b,int c){prefs.edit().putString("keywords",s.toString()).apply();} public void afterTextChanged(android.text.Editable e){}});
