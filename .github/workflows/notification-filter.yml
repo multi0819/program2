@@ -39,12 +39,13 @@ jobs:
             printf '%s' "$SIGNING_KEY" | base64 --decode > "$HOME/.android/debug.keystore"
             chmod 600 "$HOME/.android/debug.keystore"
             keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
-          elif [[ "$REQUIRE_SIGNING" == "true" ]]; then
+          else
             echo "::error::Saved signing key required. Configure NOTIFICATION_FILTER_DEBUG_KEYSTORE_BASE64."
             exit 1
-          else
-            echo "::warning::No saved signing key. This APK may not update previous installations."
           fi
+      - name: Verify fixed signing identity
+        run: |
+          keytool -exportcert -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | sha256sum | grep -i "^75955764cf78943d98e3caba9410614f8e67916d030e2240659b66ca26ce420e "
       - run: gradle --no-daemon assembleDebug
         working-directory: NotificationFilter
       - name: Record APK signing certificate
