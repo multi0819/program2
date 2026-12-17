@@ -46,12 +46,16 @@ jobs:
       - name: Verify fixed signing identity
         run: |
           keytool -exportcert -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | sha256sum | grep -i "^75955764cf78943d98e3caba9410614f8e67916d030e2240659b66ca26ce420e "
-      - run: gradle --no-daemon assembleDebug
+      - run: gradle --no-daemon --no-build-cache clean assembleDebug
         working-directory: NotificationFilter
+        env:
+          NF_KEYSTORE_PATH: /home/runner/.android/debug.keystore
       - name: Record APK signing certificate
         working-directory: NotificationFilter
         run: |
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk
+          set -o pipefail
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | tee /tmp/nf-cert.txt
+          grep -i "certificate SHA-256 digest: 75955764cf78943d98e3caba9410614f8e67916d030e2240659b66ca26ce420e$" /tmp/nf-cert.txt
       - name: Require saved signing key before publishing
         env:
           SIGNING_KEY: ${{ secrets.NOTIFICATION_FILTER_DEBUG_KEYSTORE_BASE64 }}
