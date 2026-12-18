@@ -2,7 +2,7 @@ plugins { id 'com.android.application' version '8.7.3' }
 android {
  namespace 'com.multi0819.notificationfilter'
  compileSdk 35
- defaultConfig { applicationId 'com.multi0819.notificationfilter'; minSdk 26; targetSdk 35; versionCode 7; versionName '1.1.5' }
+ defaultConfig { applicationId 'com.multi0819.notificationfilter'; minSdk 26; targetSdk 35; versionCode 8; versionName '1.1.6' }
  signingConfigs {
   stable {
    storeFile file(System.getenv('NF_KEYSTORE_PATH') ?: new File(System.getProperty('user.home'), '.android/debug.keystore').absolutePath)
